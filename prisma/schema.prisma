@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CLIENT
+  ADMIN
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum OrderStatus {
+  NEW
+  IN_WORK
+  APPROVED
+  IN_PRODUCTION
+  SHIPPED
+  CANCELLED
+}
+
+model User {
+  id              String               @id @default(uuid()) @db.Uuid
+  tenantId        String               @map("tenant_id") @db.Uuid
+  email           String               @unique @db.VarChar(255)
+  role            UserRole             @default(CLIENT)
+  fullName        String               @map("full_name") @db.VarChar(255)
+  phone           String?              @db.VarChar(50)
+  isActive        Boolean              @default(true) @map("is_active")
+  passwordHash    String?              @map("password_hash") @db.VarChar(255)
+  inviteToken     String?              @unique @map("invite_token") @db.VarChar(255)
+  inviteExpiresAt DateTime?            @map("invite_expires_at")
+  resetToken      String?              @unique @map("reset_token") @db.VarChar(255)
+  resetExpiresAt  DateTime?            @map("reset_expires_at")
+  lastLoginAt     DateTime?            @map("last_login_at")
+  createdAt       DateTime             @default(now()) @map("created_at")
+  clinics         Clinic[]
+  patients        Patient[]
+  orders          Order[]              @relation("OrdersByClient")
+  createdStatuses OrderStatusHistory[] @relation("ChangedBy")
+
+  @@index([tenantId, role])
+  @@map("users")
+}
+
+model Clinic {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  clientId   String   @map("client_id") @db.Uuid
+  name       String   @db.VarChar(255)
+  address    String   @db.VarChar(500)
+  phone      String?  @db.VarChar(50)
+  isDefault  Boolean  @default(false) @map("is_default")
+  createdAt  DateTime @default(now()) @map("created_at")
+  client     User     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  orders     Order[]
+
+  @@index([tenantId, clientId])
+  @@map("clinics")
+}
+
+model Patient {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  clientId   String   @map("client_id") @db.Uuid
+  fullName   String   @map("full_name") @db.VarChar(255)
+  birthDate  DateTime @map("birth_date") @db.Date
+  gender     Gender
+  notes      String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  client     User     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  orders     Order[]
+
+  @@index([tenantId, clientId])
+  @@map("patients")
+}
+
+model Order {
+  id             String               @id @default(uuid()) @db.Uuid
+  tenantId       String               @map("tenant_id") @db.Uuid
+  clientId       String               @map("client_id") @db.Uuid
+  patientId      String               @map("patient_id") @db.Uuid
+  clinicId       String               @map("clinic_id") @db.Uuid
+  orderNumber    String               @unique @map("order_number") @db.VarChar(50)
+  orderType      String               @map("order_type") @db.VarChar(100)
+  status         OrderStatus          @default(NEW)
+  wizardData     Json                 @map("wizard_data")
+  totalAmount    Decimal?             @map("total_amount") @db.Decimal(10, 2)
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+  client         User                 @relation("OrdersByClient", fields: [clientId], references: [id], onDelete: Cascade)
+  patient        Patient              @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  clinic         Clinic               @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  files          OrderFile[]
+  statusHistory  OrderStatusHistory[]
+
+  @@index([tenantId, clientId, status])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderFile {
+  id           String   @id @default(uuid()) @db.Uuid
+  orderId      String   @map("order_id") @db.Uuid
+  originalName String   @map("original_name") @db.VarChar(255)
+  fileName     String   @map("file_name") @db.VarChar(255)
+  mimeType     String   @map("mime_type") @db.VarChar(100)
+  sizeBytes    Int      @map("size_bytes")
+  storagePath  String   @map("storage_path") @db.VarChar(500)
+  createdAt    DateTime @default(now()) @map("created_at")
+  order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("order_files")
+}
+
+model OrderStatusHistory {
+  id         String      @id @default(uuid()) @db.Uuid
+  orderId    String      @map("order_id") @db.Uuid
+  fromStatus OrderStatus? @map("from_status")
+  toStatus   OrderStatus @map("to_status")
+  comment    String
+  changedById String     @map("changed_by_id") @db.Uuid
+  createdAt  DateTime    @default(now()) @map("created_at")
+  order      Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  changedBy  User        @relation("ChangedBy", fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([orderId, createdAt])
+  @@map("order_status_history")
+}

@@ -1,0 +1,37 @@
+services:
+  db:
+    image: registry.red-soft.ru/ubi8/postgresql-16:latest
+    restart: unless-stopped
+    environment:
+      POSTGRESQL_DATABASE: medic_lk
+      POSTGRESQL_USER: medic
+      POSTGRESQL_PASSWORD: medic
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+#    volumes:
+#      - ${POSTGRES_DATA_DIR:-/opt/app/data/postgres}:/var/lib/pgsql/data/userdata
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medic -d medic_lk"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://medic:medic@db:5432/medic_lk?schema=public
+      NODE_ENV: production
+      PORT: 80
+      HOSTNAME: 0.0.0.0
+    ports:
+      - "${APP_PORT:-80}:80"
+    volumes:
+      - ${APP_STORAGE_DIR:-/opt/app/storage}:/app/storage

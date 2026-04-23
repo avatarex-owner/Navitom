@@ -1,0 +1,109 @@
+"use client";
+
+import Link from "next/link";
+import type { ColumnDef } from "@tanstack/react-table";
+import { PencilLine, Trash2 } from "lucide-react";
+import { deleteClinicAction } from "@/actions/profile";
+import { ConfirmSubmitButton } from "@/components/forms/confirm-submit-button";
+import { DataTable } from "@/components/ui/data-table";
+import { DataTableColumnHeader } from "@/components/ui/data-table-column-header";
+import type { SortDirection } from "@/lib/data-table";
+
+export type ProfileClinicRow = {
+  id: string;
+  name: string;
+  address: string;
+  phone: string | null;
+  isDefault: boolean;
+  editHref: string;
+  returnPath: string;
+};
+
+function getColumns(currentSort?: string, currentDir?: SortDirection): ColumnDef<ProfileClinicRow>[] {
+  return [
+    {
+      accessorKey: "name",
+      header: () => (
+        <DataTableColumnHeader title="Название" sortKey="name" currentSort={currentSort} currentDir={currentDir} />
+      ),
+      cell: ({ row }) => <span className="font-medium text-ink">{row.original.name}</span>
+    },
+    {
+      accessorKey: "address",
+      header: () => (
+        <DataTableColumnHeader title="Адрес" sortKey="address" currentSort={currentSort} currentDir={currentDir} />
+      ),
+      cell: ({ row }) => <span className="text-foreground/64">{row.original.address}</span>
+    },
+    {
+      accessorKey: "phone",
+      header: () => (
+        <DataTableColumnHeader title="Телефон" sortKey="phone" currentSort={currentSort} currentDir={currentDir} />
+      ),
+      cell: ({ row }) => <span>{row.original.phone || "—"}</span>
+    },
+    {
+      accessorKey: "isDefault",
+      header: () => (
+        <DataTableColumnHeader title="Статус" sortKey="isDefault" currentSort={currentSort} currentDir={currentDir} />
+      ),
+      cell: ({ row }) =>
+        row.original.isDefault ? <span className="info-pill">Основная клиника</span> : <span>—</span>
+    },
+    {
+      id: "actions",
+      header: () => <DataTableColumnHeader title="Действия" />,
+      cell: ({ row }) => (
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={row.original.editHref}
+            className="btn-secondary h-10 w-10 rounded-full px-0 py-0"
+            aria-label={`Редактировать клинику ${row.original.name}`}
+          >
+            <PencilLine className="h-4 w-4" />
+          </Link>
+
+          <form action={deleteClinicAction}>
+            <input type="hidden" name="clinicId" value={row.original.id} />
+            <input type="hidden" name="returnPath" value={row.original.returnPath} />
+            <ConfirmSubmitButton
+              type="submit"
+              confirmMessage="Удалить клинику?"
+              className="btn-danger h-10 w-10 rounded-full px-0 py-0"
+              aria-label={`Удалить клинику ${row.original.name}`}
+            >
+              <Trash2 className="h-4 w-4" />
+            </ConfirmSubmitButton>
+          </form>
+        </div>
+      )
+    }
+  ];
+}
+
+export function ProfileClinicsDataTable({
+  rows,
+  currentSort,
+  currentDir,
+  page,
+  pageSize,
+  totalCount
+}: {
+  rows: ProfileClinicRow[];
+  currentSort?: string;
+  currentDir?: SortDirection;
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}) {
+  return (
+    <DataTable
+      columns={getColumns(currentSort, currentDir)}
+      data={rows}
+      emptyMessage="Пока нет клиник. Добавьте первую клинику для доставки заказов."
+      page={page}
+      pageSize={pageSize}
+      totalCount={totalCount}
+    />
+  );
+}

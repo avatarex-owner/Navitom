@@ -1,0 +1,11 @@
+.next
+node_modules
+.env
+.env.local
+dist
+coverage
+storage/uploads
+*.log
+
+/.idea/
+/storage/
